@@ -1,0 +1,8 @@
+*
+!/.gitignore
+!/extract.py
+!/index.html
+!/README.md
+!/.github
+!/.github/workflows
+!/.github/workflows/pages.yml

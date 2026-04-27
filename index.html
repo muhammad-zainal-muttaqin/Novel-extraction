@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Novel Text Extractor</title>
+<style>
+/* ── reset & base ──────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+
+body{
+  font-family:system-ui,-apple-system,'Inter','Segoe UI',sans-serif;
+  background:#08090e;
+  color:#c8ccd8;
+  display:flex;
+  flex-direction:column;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(46,89,219,.05) 0%, transparent 100%),
+    radial-gradient(ellipse 60% 40% at 80% 90%, rgba(91,141,239,.03) 0%, transparent 100%);
+}
+
+/* ── scrollbar ─────────────────────────────────── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#1e2030;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#2e3150}
+
+/* ── header ────────────────────────────────────── */
+header{
+  background:rgba(12,13,20,.85);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid rgba(30,32,48,.6);
+  padding:0 32px;
+  height:56px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  flex-shrink:0;
+  z-index:10;
+}
+header .logo{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+header .logo-icon{
+  width:28px;height:28px;
+  border-radius:7px;
+  background:linear-gradient(135deg,#2e59db,#5b8def);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:14px;
+  color:#fff;
+  font-weight:700;
+  flex-shrink:0;
+}
+header h1{
+  font-size:15px;
+  font-weight:650;
+  color:#e0e4f0;
+  letter-spacing:.25px;
+}
+header h1 span{color:#6b9af5}
+.header-right{
+  margin-left:auto;
+  display:flex;
+  align-items:center;
+  gap:16px;
+  font-size:12px;
+  color:#4a4f65;
+}
+
+/* ── toolbar ───────────────────────────────────── */
+.toolbar{
+  background:rgba(10,11,18,.7);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(26,28,40,.6);
+  padding:0 24px;
+  height:44px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0;
+  font-size:12px;
+}
+.toolbar .sep{width:1px;height:20px;background:rgba(30,32,48,.6);margin:0 6px}
+.toolbar label{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  color:#6a70a0;
+  font-weight:500;
+  font-size:12px;
+  white-space:nowrap;
+}
+.toolbar input[type=text]{
+  background:rgba(16,18,28,.9);
+  border:1px solid rgba(37,40,64,.6);
+  border-radius:6px;
+  color:#c8ccd8;
+  padding:4px 10px;
+  font-size:12px;
+  width:150px;
+  font-family:system-ui,sans-serif;
+  transition:border-color .2s;
+}
+.toolbar input[type=text]:focus{outline:none;border-color:rgba(91,141,239,.6)}
+.toolbar input[type=text]::placeholder{color:#2e3050}
+.toolbar .strategy-badge{
+  font-size:11px;
+  padding:2px 10px;
+  border-radius:12px;
+  font-weight:550;
+  transition:all .25s;
+  white-space:nowrap;
+}
+
+.btn{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:5px 14px;
+  border-radius:6px;
+  font-size:12px;
+  font-weight:550;
+  cursor:pointer;
+  transition:all .15s;
+  border:1px solid transparent;
+  background:transparent;
+  color:#8a90b0;
+  white-space:nowrap;
+}
+.btn:hover{color:#c8ccd8;background:rgba(255,255,255,.04)}
+.btn-primary{
+  background:linear-gradient(135deg,#2e59db,#4b74e8);
+  color:#fff;
+  border:none;
+  padding:5px 18px;
+  font-weight:600;
+}
+.btn-primary:hover{background:linear-gradient(135deg,#3b66e8,#5b82f0);transform:translateY(-.5px);box-shadow:0 4px 16px rgba(46,89,219,.25)}
+.btn-primary:active{transform:translateY(0)}
+.btn-ghost{color:#5a6080}
+.btn-ghost:hover{color:#7a80a0;background:rgba(255,255,255,.03)}
+
+/* ── main ──────────────────────────────────────── */
+main{
+  flex:1;
+  display:flex;
+  gap:16px;
+  padding:16px 24px 20px;
+  min-height:0;
+}
+.pane{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  background:rgba(12,13,20,.6);
+  border:1px solid rgba(26,28,40,.6);
+  border-radius:12px;
+  overflow:hidden;
+  transition:border-color .2s;
+}
+.pane:focus-within{border-color:rgba(91,141,239,.3)}
+.pane-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 14px;
+  height:36px;
+  background:rgba(14,15,24,.6);
+  border-bottom:1px solid rgba(26,28,40,.5);
+  font-size:11px;
+  font-weight:600;
+  color:#5a6080;
+  text-transform:uppercase;
+  letter-spacing:.5px;
+  flex-shrink:0;
+}
+.pane-header .count{
+  font-weight:400;
+  color:#3a3f55;
+}
+.pane textarea{
+  flex:1;
+  background:transparent;
+  border:none;
+  color:#c8ccd8;
+  font-family:'JetBrains Mono','Fira Code','SF Mono','Consolas',monospace;
+  font-size:13px;
+  line-height:1.7;
+  padding:16px 18px;
+  resize:none;
+  outline:none;
+  tab-size:2;
+  width:100%;
+  min-height:0;
+}
+.pane textarea::placeholder{color:#2a2d45}
+.pane-output textarea{color:#c8d8d0}
+.pane-footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 14px;
+  height:32px;
+  background:rgba(14,15,24,.4);
+  border-top:1px solid rgba(26,28,40,.4);
+  font-size:11px;
+  color:#3a3f55;
+  flex-shrink:0;
+}
+.pane-footer .hint{color:#2e3050}
+
+/* ── mode tags ─────────────────────────────────── */
+.tag{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font-size:10px;
+  font-weight:650;
+  padding:2px 8px;
+  border-radius:4px;
+  text-transform:uppercase;
+  letter-spacing:.4px;
+}
+.tag-selector{background:rgba(46,137,219,.15);color:#5b9def}
+.tag-scoring{background:rgba(120,80,200,.15);color:#a07def}
+.tag-brute{background:rgba(200,80,80,.12);color:#ef7d7d}
+
+/* ── toast ─────────────────────────────────────── */
+.toast{
+  position:fixed;
+  bottom:28px;
+  left:50%;
+  transform:translateX(-50%) translateY(10px);
+  background:rgba(16,18,28,.95);
+  backdrop-filter:blur(12px);
+  border:1px solid rgba(60,200,80,.2);
+  color:#7ad87a;
+  padding:10px 24px;
+  border-radius:10px;
+  font-size:13px;
+  font-weight:550;
+  opacity:0;
+  pointer-events:none;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+  z-index:999;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── empty state ───────────────────────────────── */
+.empty-state{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  text-align:center;
+  pointer-events:none;
+}
+.empty-state .icon{font-size:28px;margin-bottom:8px;color:#1e2030}
+.empty-state p{color:#1e2030;font-size:13px;font-weight:500}
+
+/* ── responsive ────────────────────────────────── */
+@media(max-width:820px){
+  main{flex-direction:column;padding:12px 14px}
+  .pane{min-height:280px}
+  .toolbar{flex-wrap:wrap;height:auto;padding:8px 14px;gap:6px}
+  .toolbar .sep{display:none}
+}
+@media(max-width:480px){
+  header{padding:0 16px}
+  .header-right{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">N</div>
+    <h1><span>Novel</span> Text Extractor</h1>
+  </div>
+  <div class="header-right">
+    <span style="color:#3a3f55">v2.0</span>
+    <span style="color:#2a2d45">&middot;</span>
+    <span>client-side &middot; no upload</span>
+  </div>
+</header>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <button class="btn btn-primary" onclick="extract()">
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 6h8M6 2v8"/></svg>
+    Extract
+  </button>
+
+  <div class="sep"></div>
+
+  <label>
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="2.5" width="9" height="7" rx="1"/><path d="M4 2V1h4v1"/></svg>
+    Selector
+    <input type="text" id="selector" placeholder="auto-detect" title="CSS selector, e.g. .chapter-content, article, #content">
+  </label>
+
+  <label style="cursor:pointer">
+    <input type="checkbox" id="debugMode" style="accent-color:#5b8def">
+    Debug
+  </label>
+
+  <div class="sep"></div>
+
+  <div class="strategy-badge" id="strategyBadge" style="background:rgba(37,40,64,.4);color:#5a6080">AUTO</div>
+
+  <span class="count" style="margin-left:auto;color:#3a3f55;font-size:11px" id="stats"></span>
+</div>
+
+<!-- MAIN -->
+<main>
+  <!-- INPUT -->
+  <div class="pane" id="inputPane">
+    <div class="pane-header">
+      <span>Input HTML</span>
+      <span class="count" id="inputSize">0 B</span>
+    </div>
+    <div style="position:relative;flex:1;display:flex">
+      <textarea id="inputArea" placeholder="Paste HTML here ...&#10;&#10;or drop a .html / .txt file"></textarea>
+    </div>
+    <div class="pane-footer">
+      <span class="hint">Drag &amp; drop · Ctrl+Enter to extract</span>
+      <button class="btn btn-ghost" onclick="clearInput()" style="padding:2px 10px;font-size:11px">Clear</button>
+    </div>
+  </div>
+
+  <!-- OUTPUT -->
+  <div class="pane pane-output">
+    <div class="pane-header">
+      <span>Output Text</span>
+      <span class="count" id="outputSize">0 B</span>
+    </div>
+    <div style="position:relative;flex:1;display:flex">
+      <textarea id="outputArea" placeholder="Clean text will appear here ..." readonly></textarea>
+    </div>
+    <div class="pane-footer">
+      <span id="modeInfo"></span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="copyOutput()" style="padding:2px 10px;font-size:11px">Copy</button>
+        <button class="btn btn-ghost" onclick="downloadOutput()" style="padding:2px 10px;font-size:11px">Download</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════
+//  EXTRACTION ENGINE  v2.0
+// ════════════════════════════════════════════════════════════════════
+
+// ── known content selectors ─────────────────────────────────────
+const KNOWN_SELECTORS = [
+  '.entry-content', '.epcontent', '.post-content', '.post-body',
+  '.article-body', '.article-content', '.story-body', '.story-content',
+  '.chapter-content', '.content-body', '.the-content',
+  '#article-content', '#story-content', '#chapter-content',
+  '#post-content', '#content-body', '#read-area', '#read-content', '#chapter',
+  'article', 'main', '[role="main"]',
+  '.content', '.article', '.post', '.story', '.chapter', '.text', '.novel-text',
+];
+
+// ── junk selectors (removed before extraction) ──────────────────
+const JUNK_SELECTORS = [
+  'nav', '.nav', '.navigation', '.navbar', '.menu', '.nav-menu',
+  '.pagination', '.page-nav', '.chapter-nav', '.bottomnav',
+  'header:not(article header):not(.chapter-header)', '.header:not(.entry-header)',
+  'footer', '.footer', '.site-footer', '.footermenu', '.footercopyright',
+  'aside', '.sidebar', '.widget-area', '.widget',
+  '.comments', '.comment', '.comment-list', '#comments', '.commentx',
+  '.ad', '.ads', '.advertisement',
+  '.kdt-scan-credit-box', '.scan-credit', '.credit-box', '.translator-credit',
+  '.related', '.recommended', '.suggestions', '.listupd', '.bs', '.bsx',
+  '.social', '.share', '.social-share',
+  '.breadcrumb', '.breadcrumbs',
+  '.vip-toggle', '.vip-lock',
+  'script', 'style', 'noscript', 'iframe', 'canvas', 'svg',
+];
+
+const INLINE_TAGS = new Set([
+  'b','strong','i','em','u','s','del','ins','sub','sup',
+  'small','mark','span','a','q',
+]);
+
+// ── strip junk from document ────────────────────────────────────
+function stripJunk(doc) {
+  for (const sel of JUNK_SELECTORS) {
+    try { doc.querySelectorAll(sel).forEach(el => el.remove()) }
+    catch(e) { /* skip invalid */ }
+  }
+}
+
+// ── find content container ──────────────────────────────────────
+function findContainer(doc, userSel) {
+  if (userSel) {
+    try {
+      const el = doc.querySelector(userSel);
+      if (el && el.textContent.trim().length > 200)
+        return { el, method: `selector: ${userSel}` };
+    } catch(e) {}
+  }
+
+  for (const sel of KNOWN_SELECTORS) {
+    try {
+      let el;
+      if (sel.startsWith('#')) el = doc.getElementById(sel.slice(1));
+      else el = doc.querySelector(sel);
+      if (el && el.textContent.trim().length > 200)
+        return { el, method: `known: ${sel}` };
+    } catch(e) {}
+  }
+
+  const candidates = [];
+  for (const el of doc.querySelectorAll('div, section, article, main')) {
+    const text = el.textContent.trim();
+    if (text.length < 300 || text.length > 200000) continue;
+    const score = scoreElement(el);
+    if (score > 0) candidates.push({ el, score, method: 'scoring' });
+  }
+  candidates.sort((a,b) => b.score - a.score);
+  if (candidates.length > 0)
+    return { el: candidates[0].el, method: `scoring (${Math.round(candidates[0].score)})` };
+
+  return null;
+}
+
+function scoreElement(el) {
+  const paras = el.querySelectorAll('p');
+  const substantial = Array.from(paras).filter(p => p.textContent.trim().length > 40);
+  if (substantial.length < 2) return 0;
+
+  let score = substantial.length * 10;
+  const totalText = el.textContent.length;
+  let linkTextLen = 0;
+  el.querySelectorAll('a').forEach(a => linkTextLen += a.textContent.trim().length);
+  if (totalText > 0) score *= (1 - (linkTextLen / totalText) * 0.8);
+
+  let punctCount = 0;
+  for (const p of substantial) punctCount += (p.textContent.match(/[,.?!;:]/g) || []).length;
+  score += Math.min(punctCount, 50);
+
+  return score;
+}
+
+// ── extract text from container ─────────────────────────────────
+function extractText(container) {
+  const parts = [];
+
+  function walk(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const t = node.textContent.trim();
+      if (t.length > 30) parts.push(t);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+    const tag = node.tagName.toLowerCase();
+    if (['script','style','noscript','iframe','canvas','svg'].includes(tag)) return;
+
+    if (/^h[1-6]$/.test(tag)) {
+      const t = node.textContent.trim();
+      if (t) { parts.push(`[${t}]`); parts.push(''); }
+      return;
+    }
+
+    if (tag === 'p') {
+      const t = getInlineText(node);
+      if (t) { parts.push(t); parts.push(''); }
+      return;
+    }
+
+    if (tag === 'blockquote') {
+      const t = getInlineText(node);
+      if (t) { parts.push(`"${t}"`); parts.push(''); }
+      return;
+    }
+
+    if (tag === 'ul' || tag === 'ol') {
+      node.querySelectorAll(':scope > li').forEach(li => {
+        const t = getInlineText(li);
+        if (t) parts.push(`  - ${t}`);
+      });
+      parts.push('');
+      return;
+    }
+
+    if (tag === 'pre') {
+      const t = node.textContent.trim();
+      if (t) { parts.push(t); parts.push(''); }
+      return;
+    }
+
+    if (tag === 'table') {
+      const t = node.textContent.trim();
+      if (t && t.length > 20) { parts.push(t); parts.push(''); }
+      return;
+    }
+
+    if (['div','section','article','span','center','main'].includes(tag)) {
+      const text = node.textContent.trim();
+      if (text.length > 40) {
+        const childBlocks = node.querySelectorAll(':scope > p, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6, :scope > ul, :scope > ol, :scope > blockquote, :scope > pre, :scope > div, :scope > section, :scope > article');
+        if (childBlocks.length === 0) {
+          if (text.length > 60) { parts.push(text); parts.push(''); }
+        } else {
+          for (const child of node.children) walk(child);
+        }
+      }
+      return;
+    }
+
+    if (tag === 'hr') { parts.push('---'); parts.push(''); return; }
+
+    if (INLINE_TAGS.has(tag)) return;
+
+    const t = node.textContent.trim();
+    if (t.length > 50) { parts.push(t); parts.push(''); }
+  }
+
+  for (const child of container.children) walk(child);
+  return postProcess(parts.join('\n'));
+}
+
+function getInlineText(el) {
+  let r = '';
+  for (const node of el.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) r += node.textContent;
+    else if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'br') r += '\n';
+      else if (INLINE_TAGS.has(tag)) r += node.textContent;
+      else if (tag === 'img') {
+        const alt = node.getAttribute('alt') || '';
+        if (alt) r += `[${alt}]`;
+      } else r += node.textContent;
+    }
+  }
+  return r.trim();
+}
+
+function postProcess(t) {
+  t = t.replace(/\n{3,}/g, '\n\n');
+  t = t.replace(/[ \t]+/g, ' ');
+  t = t.replace(/\[\s*\]/g, '');
+  t = t.split('\n').map(l => l.trimEnd()).join('\n');
+  return t.trim();
+}
+
+// ── brute-force fallback ────────────────────────────────────────
+function bruteForce(html) {
+  html = html.replace(/<(script|style|noscript)[^>]*>.*?<\/\1>/gis, '');
+  html = html.replace(/<\/(?:p|div|h[1-6]|section|article|li|br|tr|blockquote|pre)>/gi, '\n');
+  html = html.replace(/<[^>]+>/g, '');
+  const t = document.createElement('textarea');
+  t.innerHTML = html; html = t.value;
+
+  const lines = html.split('\n').map(l => l.trim()).filter(l => l.length > 3);
+  const dedup = []; let prev = '';
+  for (const l of lines) { if (l !== prev) dedup.push(l); prev = l; }
+
+  const short = dedup.filter(l => l.length < 20).length;
+  if (short > dedup.length * 0.6) return null;
+
+  return dedup.join('\n\n');
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  MAIN
+// ════════════════════════════════════════════════════════════════════
+
+function extract() {
+  const input = document.getElementById('inputArea');
+  const output = document.getElementById('outputArea');
+  const debug = document.getElementById('debugMode').checked;
+  const userSel = document.getElementById('selector').value.trim();
+  const badge = document.getElementById('strategyBadge');
+  const stats = document.getElementById('stats');
+  const modeInfo = document.getElementById('modeInfo');
+
+  const rawHTML = input.value;
+  if (!rawHTML.trim()) {
+    output.value = '';
+    updateSizes(); stats.textContent = ''; modeInfo.innerHTML = '';
+    badge.style.background = 'rgba(37,40,64,.4)'; badge.style.color = '#5a6080'; badge.textContent = 'AUTO';
+    return;
+  }
+
+  const logs = [];
+  function log(m) { if (debug) logs.push(m); }
+
+  try {
+    const doc = new DOMParser().parseFromString(rawHTML, 'text/html');
+    stripJunk(doc); log('Junk stripped');
+
+    const found = findContainer(doc, userSel);
+    let text = '', method = '';
+
+    if (found) {
+      method = found.method; log(`Container: ${method}`);
+      text = extractText(found.el);
+      if (text.length < 50) { text = bruteForce(rawHTML) || ''; method = 'brute-force (fallback)'; }
+    } else {
+      text = bruteForce(rawHTML) || ''; method = 'brute-force';
+    }
+
+    if (!text || text.length < 10) {
+      output.value = 'No content could be extracted. Try a different selector.';
+      updateSizes(); stats.textContent = ''; modeInfo.innerHTML = '';
+      badge.style.background = 'rgba(200,80,80,.12)'; badge.style.color = '#ef7d7d'; badge.textContent = 'FAILED';
+      return;
+    }
+
+    output.value = text; updateSizes();
+
+    const rawB = new Blob([rawHTML]).size;
+    const cleanB = new Blob([text]).size;
+    const reduction = rawB > 0 ? Math.round((1 - cleanB / rawB) * 100) : 0;
+    const lines = text.split('\n').length;
+    stats.textContent = `${lines} lines  ·  ${fmt(rawB)} → ${fmt(cleanB)}  (${reduction}%)`;
+
+    // Badge
+    if (method.startsWith('selector') || method.startsWith('known')) {
+      badge.style.background = 'rgba(46,137,219,.15)'; badge.style.color = '#5b9def';
+    } else if (method.startsWith('scoring')) {
+      badge.style.background = 'rgba(120,80,200,.15)'; badge.style.color = '#a07def';
+    } else {
+      badge.style.background = 'rgba(200,80,80,.12)'; badge.style.color = '#ef7d7d';
+    }
+    badge.textContent = method.replace(/\(.*?\)/,'').trim().toUpperCase();
+
+    const short = method.includes('selector') ? 'selector'
+      : method.includes('scoring') ? 'scoring' : 'brute-force';
+    const tagClass = short === 'selector' ? 'tag-selector'
+      : short === 'scoring' ? 'tag-scoring' : 'tag-brute';
+    modeInfo.innerHTML = `<span class="tag ${tagClass}">${method}</span>`;
+
+    if (debug) { console.log('--- Extract Debug ---'); logs.forEach(l => console.log('  ' + l)); }
+
+  } catch(e) {
+    output.value = `Error: ${e.message}`;
+    modeInfo.innerHTML = '';
+    badge.style.background = 'rgba(200,80,80,.12)'; badge.style.color = '#ef7d7d'; badge.textContent = 'ERROR';
+    updateSizes();
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+//  UI
+// ════════════════════════════════════════════════════════════════════
+
+function fmt(n) { if (n >= 1_000_000) return (n/1_000_000).toFixed(1)+'MB';
+  if (n >= 1000) return (n/1000).toFixed(1)+'KB';
+  return n+'B'; }
+
+function updateSizes() {
+  const i = document.getElementById('inputArea');
+  const o = document.getElementById('outputArea');
+  document.getElementById('inputSize').textContent = fmt(new Blob([i.value]).size);
+  document.getElementById('outputSize').textContent = o.value ? fmt(new Blob([o.value]).size) : '0 B';
+}
+
+function copyOutput() {
+  const o = document.getElementById('outputArea');
+  if (!o.value) return;
+  navigator.clipboard.writeText(o.value).then(() => showToast('Copied to clipboard'));
+}
+
+function downloadOutput() {
+  const o = document.getElementById('outputArea');
+  if (!o.value) return;
+  const blob = new Blob([o.value], {type:'text/plain;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'extracted-text.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('Downloaded');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1500);
+}
+
+function clearInput() {
+  document.getElementById('inputArea').value = '';
+  document.getElementById('outputArea').value = '';
+  document.getElementById('stats').textContent = '';
+  document.getElementById('modeInfo').innerHTML = '';
+  document.getElementById('strategyBadge').style.background = 'rgba(37,40,64,.4)';
+  document.getElementById('strategyBadge').style.color = '#5a6080';
+  document.getElementById('strategyBadge').textContent = 'AUTO';
+  updateSizes();
+}
+
+// ── events ──────────────────────────────────────────────────────
+document.getElementById('inputArea').addEventListener('input', updateSizes);
+document.getElementById('inputArea').addEventListener('paste', () => setTimeout(extract, 60));
+document.getElementById('selector').addEventListener('change', extract);
+document.getElementById('selector').addEventListener('input', updateSizes);
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey||e.metaKey) && e.key === 'Enter') { e.preventDefault(); extract(); }
+});
+
+// Drag & drop
+const ia = document.getElementById('inputArea');
+ia.addEventListener('dragover', e => { e.preventDefault();
+  document.getElementById('inputPane').style.borderColor = 'rgba(91,141,239,.4)'; });
+ia.addEventListener('dragleave', () => {
+  document.getElementById('inputPane').style.borderColor = ''; });
+ia.addEventListener('drop', e => {
+  e.preventDefault();
+  document.getElementById('inputPane').style.borderColor = '';
+  const file = e.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    ia.value = ev.target.result; updateSizes(); extract();
+  };
+  reader.readAsText(file, 'UTF-8');
+});
+
+updateSizes();
+</script>
+</body>
+</html>
